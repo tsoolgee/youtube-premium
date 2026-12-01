@@ -5,7 +5,7 @@
 // @downloadURL  https://raw.githubusercontent.com/tsoolgee/youtube-premium/main/userscript/youtube-premium.user.js
 // @updateURL    https://raw.githubusercontent.com/tsoolgee/youtube-premium/main/userscript/youtube-premium.user.js
 // @namespace    https://github.com/tsoolgee/youtube-premium
-// @version      0.1.23
+// @version      0.1.24
 // @description  בלי פרסומות, ניגון ברקע, הורדת וידאו ו-MP3 ישירות בדפדפן, חלון צף, איכות מרבית ומהירויות עד פי 4
 // @match        *://www.youtube.com/*
 // @match        *://m.youtube.com/*
@@ -21,7 +21,7 @@
   if (window.__ytuLoaded) return;
   window.__ytuLoaded = true;
 
-  const YTU_VERSION = "0.1.23";
+  const YTU_VERSION = "0.1.24";
   // רשימת ההגדרות – משותפת לדיאלוג ההגדרות של הטמפרמונקי, לחלון התוסף, לגשר ולסקריפט שבדף.
   // type: bool / select.
   const SETTING_GROUPS = [
@@ -2300,6 +2300,10 @@
   // כשההורדה מפסיקה לעבוד – קודם כל לבדוק מה yt-dlp משתמש בו היום (INNERTUBE_CLIENTS).
   const CLIENTS = [
     { clientName: 'VISIONOS', clientVersion: '0.1', deviceMake: 'Apple', deviceModel: 'RealityDevice14,1', osName: 'visionOS', osVersion: '1.3.21O771', headerId: '101' },
+    // אפליקציית ה-Producer של iOS (yt-dlp, 19/11/2026): קישורים ישירים בלי PO token, עובד גם בלי מזהה מבקר
+    // ולכן לא נופל על "צריך להיכנס כדי לאמת שלא מדובר בבוט", וגם לסרטונים "לילדים" ש-visionOS לא מחזיר.
+    // רק H.264 עד 1080p ו-AAC – נבדק דרך נטפרי (1/12/2026): כל הטווחים בקובץ 200.
+    { clientName: 'IOS_PRODUCER', clientVersion: '0.147.945', deviceMake: 'Apple', deviceModel: 'iPhone16,2', osName: 'iPhone', osVersion: '18.3.2.22D82', headerId: '92' },
     { clientName: 'VISIONOS', clientVersion: '1.02', deviceMake: 'Apple', deviceModel: 'RealityDevice17,1', osName: 'visionOS', osVersion: '26.5.23O471', headerId: '101' },
     // גיבוי כשיוטיוב דורש התחברות מהלקוח של visionOS ("צריך להיכנס כדי לאמת שלא מדובר בבוט")
     { clientName: 'IOS', clientVersion: '20.10.4', deviceMake: 'Apple', deviceModel: 'iPhone16,2', osName: 'iPhone', osVersion: '18.3.2.22D82', headerId: '5' },
