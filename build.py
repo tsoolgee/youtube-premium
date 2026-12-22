@@ -94,7 +94,7 @@ def build_zip():
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(EXT.rglob("*")):
             if f.is_file():
-                z.write(f, "youtube-premium/" + f.relative_to(EXT).as_posix())
+                z.write(f, f.relative_to(EXT).as_posix())
     return out
 
 
