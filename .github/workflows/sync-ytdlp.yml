@@ -1,0 +1,88 @@
+name: Sync YouTube clients from yt-dlp
+
+# מושך מ-yt-dlp את הגדרות הלקוחות של יוטיוב (INNERTUBE_CLIENTS), מעדכן את
+# src/features/download.js, בונה מחדש ובודק, ואם משהו השתנה – פותח Pull Request
+# לאישור. לא נוגע ברשומות שננעלו בכוונה (ר' PINNED ב-tools/sync_ytdlp_clients.py).
+#
+# דורש שבהגדרות המאגר (Settings → Actions → General) יהיה מסומן
+# "Allow GitHub Actions to create and approve pull requests".
+
+on:
+  schedule:
+    - cron: "17 6 * * 1"   # כל יום שני, 06:17 UTC
+  workflow_dispatch:        # גם הפעלה ידנית מלשונית Actions
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Sync client table from yt-dlp
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python tools/sync_ytdlp_clients.py
+
+      - name: Rebuild extension and userscript
+        run: python build.py
+
+      - name: Run tests
+        run: |
+          node test/download.test.js
+          node test/prune.test.js
+          node test/speed.test.js
+
+      - name: Open a PR if the client table changed
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if git diff --quiet; then
+            echo "אין שינוי בלקוחות – לא נפתח PR."
+            exit 0
+          fi
+
+          # שם ענף יציב לפי תוכן השינוי: אותו עדכון => אותו ענף => לא נפתח כפול
+          hash=$(git diff -- src/features/download.js | git hash-object --stdin | cut -c1-12)
+          branch="ytdlp-sync/${hash}"
+
+          existing=$(gh pr list --state all --head "$branch" --json number --jq 'length')
+          if [ "$existing" != "0" ]; then
+            echo "העדכון הזה כבר הוצע כ-$branch – מדלגים."
+            exit 0
+          fi
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git add -A
+          git commit -m "Sync YouTube client definitions from yt-dlp"
+          git push -u origin "$branch"
+
+          cat > pr-body.md <<'EOF'
+          עדכון אוטומטי של הגדרות הלקוחות ב-`src/features/download.js` מול
+          `INNERTUBE_CLIENTS` של yt-dlp (הורץ `tools/sync_ytdlp_clients.py`).
+
+          - עודכנו רק שדות קיימים של לקוחות שכבר בשימוש; לא נוספו לקוחות ולא שונתה הלוגיקה.
+          - רשומות נעולות (למשל VISIONOS 0.1) לא נגעו בהן.
+          - `build.py` הורץ מחדש והבדיקות download/prune/speed עברו.
+
+          לבדיקה אנושית לפני מיזוג. השינוי המדויק מופיע ב-diff.
+          EOF
+
+          gh pr create --base main --head "$branch" \
+            --title "Sync YouTube client definitions from yt-dlp" \
+            --body-file pr-body.md
+          rm -f pr-body.md
