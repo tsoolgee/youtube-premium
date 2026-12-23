@@ -29,8 +29,8 @@ const SETTINGS = [
     ] },
   { key: 'maxQuality', type: 'bool', group: 'watch', def: false, label: 'איכות מרבית', desc: 'נועל כל סרטון על האיכות הגבוהה ביותר במקום "אוטומטי" של יוטיוב',
     labelEn: 'Highest quality', descEn: 'Locks every video to the highest quality instead of YouTube’s Auto' },
-  { key: 'speed', type: 'bool', group: 'watch', def: true, label: 'מהירויות Premium', desc: 'מהירויות Premium עד פי 4 בתפריט המהירות',
-    labelEn: 'Premium playback speeds', descEn: 'Premium speeds up to 4x in the playback speed menu' },
+  { key: 'speed', type: 'bool', group: 'watch', def: true, label: 'מהירויות Premium', desc: 'מהירויות Premium עד פי 4 בתפריט המהירות, וכפתור מהירות בשורטס',
+    labelEn: 'Premium playback speeds', descEn: 'Premium speeds up to 4x in the playback speed menu, and a speed button in Shorts' },
 
   { key: 'download', type: 'bool', group: 'download', def: true, label: 'הורדות', desc: 'כפתור "הורדה" של יוטיוב מוריד את הסרטון (וידאו או שמע)',
     labelEn: 'Downloads', descEn: 'YouTube’s Download button saves the video (video or audio)' },

@@ -64,12 +64,14 @@ function setRate(rate) {
   // עד 2 – נותנים לנגן של יוטיוב לקבוע, וזה גם מה שהוא זוכר לסרטון הבא.
   // מעל 2 לא נוגעים בו: פעם סנכרנו אותו ל-2 (המקסימום שלו), והוא היה מחזיר את הסרטון
   // ל-2 בכל טעינה, פרסומת או החלפת איכות – משם הגיע ה"חוזר לכפול 2".
-  if (rate <= SPEED_YT_MAX) ytSetRate(p, rate);
+  // נגן שקיבל את נתוני Premium מכיר גם מעל 2, ואז הוא קובע לבד.
+  const native = nativePremium(p);
+  if (rate <= SPEED_YT_MAX || native) ytSetRate(p, rate);
   // נמדד לפני שינוי האלמנט: יש גרסאות נגן ש-getPlaybackRate שלהן קורא מהאלמנט עצמו.
   const yt = ytRate(p);
   // גם עד 2: הנגן לא משנה את האלמנט כשהוא כבר "חושב" שהמהירות 2 (למשל 2.25 → 2)
   if (v.playbackRate !== rate) v.playbackRate = rate;
-  speedWant = rate > SPEED_YT_MAX ? { rate, ytRate: yt, v, fixes: 0, since: Date.now() } : null;
+  speedWant = rate > SPEED_YT_MAX && !native ? { rate, ytRate: yt, v, fixes: 0, since: Date.now() } : null;
   speedStore.set(rate);
   syncSpeedUi();
 }
@@ -362,6 +364,7 @@ function showSpeedBezel(rate, up) {
 }
 
 window.addEventListener('keydown', e => {
+  if (onShorts()) return; // shorts-speed.js
   if (!S.speed || !e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || e.defaultPrevented) return;
   const dir = e.key === '>' || e.code === 'Period' ? 1 : e.key === '<' || e.code === 'Comma' ? -1 : 0;
   if (!dir || isTyping(e) || (e.target && e.target.id === 'ytu-host')) return; // שדה טקסט או דיאלוג פתוח

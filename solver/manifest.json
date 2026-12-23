@@ -1,0 +1,53 @@
+{
+  "format": 1,
+  "version": "0.9.0",
+  "source": "https://github.com/yt-dlp/ejs",
+  "files": {
+    "lib": {
+      "name": "yt.solver.lib.min.js",
+      "sha256": "e6fe4b2737342acc9d89fa5f92d396327f70e4eb440502559dd10698db4eeb92"
+    },
+    "core": {
+      "name": "yt.solver.core.min.js",
+      "sha256": "0d53402acfb7633a0cef0f7721a4c6afcaf535e69b9929b3735cd91d86b4d304"
+    }
+  },
+  "players": {
+    "paths": {
+      "": "tv-player-ias.vflset/tv-player-ias.js",
+      "001": "player_ias_tcl.vflset/en_US/base.js"
+    },
+    "overrides": {
+      "75013312.001": "tv-player-ias-tcl.vflset/tv-player-ias-tcl.js"
+    }
+  },
+  "clients": [
+    {
+      "name": "tv_samsung",
+      "client": {
+        "clientName": "TVHTML5",
+        "clientVersion": "5.20260707",
+        "deviceMake": "Samsung",
+        "deviceModel": "UKS9800",
+        "osName": "Tizen",
+        "osVersion": "2.4.0"
+      },
+      "headerId": 7,
+      "js": true
+    },
+    {
+      "name": "visionos",
+      "client": {
+        "clientName": "VISIONOS",
+        "clientVersion": "1.02",
+        "deviceMake": "Apple",
+        "deviceModel": "RealityDevice17,1",
+        "osName": "visionOS",
+        "osVersion": "26.5.23O471"
+      },
+      "headerId": 101,
+      "js": false
+    }
+  ],
+  "updated": "2026-12-23T10:47:23Z"
+}

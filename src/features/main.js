@@ -38,6 +38,7 @@ const TICK = [
   () => handlePromos(),
   () => applyQuality(),
   () => handleSpeed(),
+  () => handleShortsSpeed(),
   () => refreshDownloadButtons(),
   () => hookOfficialButtons(),
   // טמפרמונקי בלבד: פריט "הגדרות יוטיוב פרימיום" בתפריטים של יוטיוב
@@ -55,5 +56,7 @@ onReady(() => {
   }, 500);
   setInterval(keepAwake, 60 * 1000);
   // התרעה על גרסה חדשה (update.js) – רגע אחרי הטעינה, כדי לא להתחרות בדף
+  // פותר ה-JS של יוטיוב מתעדכן לבד ברקע (solver.js, לכל היותר אחת לשש שעות)
+  setTimeout(() => { if (S.download) solverRefresh(); }, 8000);
   setTimeout(() => { updateNotice().catch(() => {}); }, 5000);
 });

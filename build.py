@@ -23,12 +23,14 @@ BUNDLE = [
     "features/pip.js",
     "features/quality.js",
     "features/speed.js",
+    "features/shorts-speed.js",
     # vendor נטען לפני mp3.js שמשתמש בו. lame.min.js הוא LGPL-3.0 – נשמר
     # כקובץ נפרד ומיוחס ב-README (lame.sourceforge.net).
     "vendor/lame.min.js",
     "mp3.js",
     "features/page-streams.js",
     "features/capture.js",
+    "features/solver.js",
     "features/download.js",
     "features/download-window.js",
     "features/official-button.js",
@@ -41,9 +43,17 @@ def read(name):
     return (SRC / name).read_text(encoding="utf-8").strip() + "\n"
 
 
+def solver():
+    """העותק המובנה של פותר ה-JS (solver/), כמחרוזות בשורה אחת – ההזחה של החבילה לא נוגעת בתוכן"""
+    src = ROOT / "solver"
+    manifest = json.loads((src / "manifest.json").read_text(encoding="utf-8"))
+    pack = {"manifest": manifest, **{k: (src / f["name"]).read_bytes().decode("utf-8") for k, f in manifest["files"].items()}}
+    return "const SOLVER_BUILTIN = " + json.dumps(pack, ensure_ascii=True) + ";\n"
+
+
 def bundle(platform, version=""):
     # הגרסה נכנסת כקבוע לחבילה – ממנה נבנית שורת "יש גרסה חדשה" בהגדרות
-    head = 'const YTU_VERSION = "%s";\n' % version
+    head = 'const YTU_VERSION = "%s";\n' % version + solver()
     body = head + "\n".join([read(name) for name in [*CORE, platform, *BUNDLE]])
     indented = "\n".join(("  " + line) if line else "" for line in body.splitlines())
     return f"(() => {{\n  'use strict';\n  if (window.__ytuLoaded) return;\n  window.__ytuLoaded = true;\n\n{indented}\n}})();\n"

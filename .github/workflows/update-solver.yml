@@ -1,0 +1,71 @@
+name: update-solver
+
+# כל יום: מביא את פותר ה-JS ש-yt-dlp משתמש בו, בודק אותו על הנגן הנוכחי של יוטיוב, ורק אז מפרסם.
+# התוסף והסקריפט שמותקנים אצל המשתמשים מושכים את solver/ מ-main לבד.
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: update-solver
+
+jobs:
+  # מריץ קוד חיצוני (הפותר והנגן) – ולכן בלי הרשאת כתיבה
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      changed: ${{ steps.diff.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: python3 tools/update_solver.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - run: node test/solver.test.js --live
+      - id: diff
+        run: |
+          if [ -n "$(git status --porcelain solver)" ]; then echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@v4
+        if: steps.diff.outputs.changed == 'true'
+        with:
+          name: solver
+          path: solver/
+
+  publish:
+    needs: check
+    if: needs.check.outputs.changed == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: solver
+          path: solver/
+      - run: |
+          git config user.name tsoolgee
+          git config user.email 291792265+tsoolgee@users.noreply.github.com
+          git add solver
+          git commit -m "Update the YouTube JS solver to ejs $(python3 -c 'import json; print(json.load(open("solver/manifest.json"))["version"])')"
+          git push
+
+  # GitHub מכבה workflow מתוזמן אחרי 60 יום בלי פעילות בריפו. הפעלה חוזרת מאפסת את הספירה
+  keepalive:
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - run: gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/update-solver.yml/enable"
+        env:
+          GH_TOKEN: ${{ github.token }}

@@ -15,6 +15,11 @@ const CLIENTS = [
   // גיבוי כשיוטיוב דורש התחברות מהלקוח של visionOS ("צריך להיכנס כדי לאמת שלא מדובר בבוט")
   { clientName: 'IOS', clientVersion: '20.10.4', deviceMake: 'Apple', deviceModel: 'iPhone16,2', osName: 'iPhone', osVersion: '18.3.2.22D82', headerId: '5' },
 ];
+// אחריהם – הלקוחות של yt-dlp מהמניפסט שמתעדכן לבד (solver.js), כולל אלה שדורשים את פותר ה-JS
+function dlClients() {
+  const extra = typeof solverClients === 'function' ? solverClients() : [];
+  return [...CLIENTS, ...extra.filter(x => !CLIENTS.some(c => c.clientName === x.clientName && c.clientVersion === x.clientVersion))];
+}
 let dlClientIndex = 0; // הלקוח האחרון שעבד – מתחילים ממנו בהורדה הבאה
 // חלקים קטנים: על חיבור מסונן (נטפרי) בקשות וידאו ארוכות נחתכות באקראי באמצע,
 // ואז יש פחות מה לחזור עליו. RETRIES = ניסיונות רצופים *בלי* התקדמות.
@@ -71,12 +76,15 @@ async function dlPlayerRequest(CLIENT, id, signal, auth, noVisitor) {
     const visitor = noVisitor ? null : window.ytcfg?.get?.('VISITOR_DATA');
     if (visitor) headers['X-Goog-Visitor-Id'] = visitor;
   } catch {}
-  const { headerId, ...client } = CLIENT;
+  const { headerId, needsJs, ...client } = CLIENT;
+  // לקוח עם חתימות: אומרים ליוטיוב באיזו גרסת נגן נפענח אותן
+  const js = needsJs ? await solverPlayer(signal) : null;
+  const playback = js ? { playbackContext: { contentPlaybackContext: { html5Preference: 'HTML5_PREF_WANTS', signatureTimestamp: js.sts } } } : {};
   // הודעות השגיאה של יוטיוב (playabilityStatus.reason) בשפת הממשק
   const hl = typeof uiHebrew === 'function' && !uiHebrew() ? ((document.documentElement.lang || 'en').split('-')[0] || 'en') : 'he';
   const r = await fetch(ytOrigin() + '/youtubei/v1/player?prettyPrint=false', {
     method: 'POST', credentials: auth ? 'include' : 'omit', headers, signal,
-    body: JSON.stringify({ context: { client: { ...client, hl } }, videoId: id, contentCheckOk: true, racyCheckOk: true }),
+    body: JSON.stringify({ context: { client: { ...client, hl } }, videoId: id, contentCheckOk: true, racyCheckOk: true, ...playback }),
   });
   if (!r.ok) {
     // נטפרי מסמן "special-site" כשהוא חוסם את ההורדה עצמה (לקוח שמחזיר קישורים ישירים), גם כשהסרטון פתוח לצפייה
@@ -108,6 +116,7 @@ async function dlPlayerRequest(CLIENT, id, signal, auth, noVisitor) {
     err.needsLogin = /LOGIN_REQUIRED|AGE_|CONTENT_CHECK/.test(status.status || '');
     throw err;
   }
+  if (js) await solverFormats(data.streamingData?.adaptiveFormats || [], js);
   if (!(data.streamingData?.adaptiveFormats || []).some(f => f.url)) {
     throw new Error(dlT('יוטיוב לא החזיר קישורים שאפשר להוריד לסרטון הזה', "YouTube didn't return downloadable links for this video"));
   }
@@ -116,10 +125,11 @@ async function dlPlayerRequest(CLIENT, id, signal, auth, noVisitor) {
 
 // עובר על הלקוחות לפי הסדר, החל מזה שעבד בפעם הקודמת, ומחזיר את התשובה הראשונה שהצליחה
 async function dlTryClients(id, signal, auth, errs, noVisitor) {
-  for (let k = 0; k < CLIENTS.length; k++) {
-    const i = (dlClientIndex + k) % CLIENTS.length;
+  const clients = dlClients();
+  for (let k = 0; k < clients.length; k++) {
+    const i = (dlClientIndex + k) % clients.length;
     try {
-      const data = await dlPlayerRequest(CLIENTS[i], id, signal, auth, noVisitor);
+      const data = await dlPlayerRequest(clients[i], id, signal, auth, noVisitor);
       if (data) { dlClientIndex = i; return data; }
     } catch (e) {
       if (signal?.aborted) throw e;
@@ -144,6 +154,10 @@ async function fetchStreams(id, signal) {
   // "צריך להיכנס כדי לאמת שלא מדובר בבוט" נתלה בדרך כלל במזהה המבקר של הדף (בעיקר כשהדפדפן
   // מחובר לחשבון אבל הבקשה שלנו אנונימית) – הניסיון האחרון הוא בלעדיו לגמרי
   if (!data && errs.yt) data = await dlTryClients(id, signal, false, errs, true);
+  // הכול נכשל: אולי יצא פותר או לקוח חדש מאז הבדיקה האחרונה – מושכים עכשיו ומנסים שוב
+  if (!data && !errs.block && typeof solverRefresh === 'function' && await solverRefresh(true)) {
+    data = await dlTryClients(id, signal, false, errs);
+  }
   // יוטיוב מסרב לנו אבל הסרטון מתנגן בדף: משתמשים בכתובות שהנגן שלו כבר מושך (page-streams.js)
   if (!data) {
     const page = typeof pageStreamInfo === 'function' ? pageStreamInfo(id) : null;
@@ -1216,6 +1230,7 @@ async function runDownload(id, choice, retried) {
     if (e && e.expired) {
       dlInfo.delete(id);
       dlInfoReady.delete(id);
+      dlClientIndex++; // ומלקוח אחר: אולי דווקא הקישורים של הלקוח הזה נחסמים
       if (!retried) {
         if (busy && dlBusy === busy) dlBusy = null;
         return runDownload(id, choice, true);
