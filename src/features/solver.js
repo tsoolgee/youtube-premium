@@ -81,7 +81,8 @@ function solverCompile(pack) {
 // ---------- הנגן ----------
 
 // הכתובת של הנגן שהדף עצמו משתמש בו, בגרסה ("variant") שהפותר תומך בה
-async function solverPlayer(signal) {
+// forceSuffix: לקוח שיוטיוב מצפה ממנו לנגן מסוים (FORCE_STS_SUFFIX של yt-dlp), ולא לזה של הדף
+async function solverPlayer(signal, forceSuffix) {
   await solverReady();
   let url = '', sts = 0;
   try {
@@ -96,7 +97,7 @@ async function solverPlayer(signal) {
     if (!id) throw new Error('solver: no player id');
   }
   const { players } = solverPack.manifest;
-  const suffix = String(sts).slice(5);
+  const suffix = forceSuffix || String(sts).slice(5);
   const path = (players.overrides || {})[id + '.' + suffix] || players.paths[suffix] || players.paths[''];
   const full = ytOrigin() + '/s/player/' + id + '/' + path;
   let p = solverPlayers.get(full);
@@ -215,3 +216,5 @@ function solverRefresh(force) {
 
 // הלקוחות ש-yt-dlp משתמש בהם היום, מתוך המניפסט המתעדכן
 const solverClients = () => solverPack.manifest.clients.map(c => ({ ...c.client, headerId: String(c.headerId), needsJs: !!c.js }));
+// הלקוחות שלו למשתמש מחובר – רק לתוסף המלא (dlAccountPlayer)
+const solverAccountClients = () => (Array.isArray(solverPack.manifest.accountClients) ? solverPack.manifest.accountClients : []);

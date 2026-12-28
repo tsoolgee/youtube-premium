@@ -63,6 +63,9 @@ function dlSignedIn() {
   return document.cookie.split(';').some(c => c.trim().startsWith('LOGIN_INFO='));
 }
 
+// הודעות השגיאה של יוטיוב (playabilityStatus.reason) בשפת הממשק
+const dlLang = () => (typeof uiHebrew === 'function' && !uiHebrew() ? ((document.documentElement.lang || 'en').split('-')[0] || 'en') : 'he');
+
 // auth: שולחים את העוגיות של הדפדפן (הסשן המחובר). כותרת Authorization חתומה אינה בשימוש:
 // הלקוחות האלה מחזירים עליה 400 (נבדק מול יוטיוב בדפדפן מחובר, 13/10/2026).
 // noVisitor: בלי מזהה המבקר של הדף – לפעמים הוא עצמו זה שמסומן כ"בוט"
@@ -80,11 +83,9 @@ async function dlPlayerRequest(CLIENT, id, signal, auth, noVisitor) {
   // לקוח עם חתימות: אומרים ליוטיוב באיזו גרסת נגן נפענח אותן
   const js = needsJs ? await solverPlayer(signal) : null;
   const playback = js ? { playbackContext: { contentPlaybackContext: { html5Preference: 'HTML5_PREF_WANTS', signatureTimestamp: js.sts } } } : {};
-  // הודעות השגיאה של יוטיוב (playabilityStatus.reason) בשפת הממשק
-  const hl = typeof uiHebrew === 'function' && !uiHebrew() ? ((document.documentElement.lang || 'en').split('-')[0] || 'en') : 'he';
   const r = await fetch(ytOrigin() + '/youtubei/v1/player?prettyPrint=false', {
     method: 'POST', credentials: auth ? 'include' : 'omit', headers, signal,
-    body: JSON.stringify({ context: { client: { ...client, hl } }, videoId: id, contentCheckOk: true, racyCheckOk: true, ...playback }),
+    body: JSON.stringify({ context: { client: { ...client, hl: dlLang() } }, videoId: id, contentCheckOk: true, racyCheckOk: true, ...playback }),
   });
   if (!r.ok) {
     // נטפרי מסמן "special-site" כשהוא חוסם את ההורדה עצמה (לקוח שמחזיר קישורים ישירים), גם כשהסרטון פתוח לצפייה
@@ -141,18 +142,40 @@ async function dlTryClients(id, signal, auth, errs, noVisitor) {
   return null;
 }
 
+// התשובה של יוטיוב למשתמש המחובר, דרך background.js. null אם גם זה נכשל
+async function dlAccountPlayer(id, signal, errs) {
+  const cfg = k => { try { return window.ytcfg?.get?.(k); } catch { return undefined; } };
+  for (const c of solverAccountClients()) {
+    try {
+      const { userAgent, ...client } = c.client;
+      const js = await solverPlayer(signal, c.stsSuffix);
+      const r = await Platform.accountPlayer({
+        videoId: id, client, userAgent, headerId: c.headerId, sts: js.sts, hl: dlLang(),
+        visitor: cfg('VISITOR_DATA'), authUser: cfg('SESSION_INDEX'), pageId: cfg('DELEGATED_SESSION_ID'), userSession: cfg('USER_SESSION_ID'),
+      }, signal);
+      if (r.error === 'signed out' || r.error === 'incognito') return null;
+      const status = r.data?.playabilityStatus;
+      if (status?.status !== 'OK') {
+        // למחוברים הסיבה האמיתית (סרטון פרטי, למנויים...) מדויקת יותר מ"צריך להיכנס"
+        if (status?.reason && status.status !== 'LOGIN_REQUIRED') errs.yt = Object.assign(new Error(status.reason), { ytReason: true });
+        continue;
+      }
+      const formats = r.data.streamingData?.adaptiveFormats || [];
+      await solverFormats(formats, js);
+      if (formats.some(f => f.url)) return r.data;
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      errs.other = errs.other || e;
+    }
+  }
+  return null;
+}
+
 async function fetchStreams(id, signal) {
   // אם כולם נכשלו – ההסבר של יוטיוב (פרטי, מוגבל...) עדיף, אחריו חסימת הסינון, ורק בסוף שגיאה כללית.
   const errs = {};
   let data = await dlTryClients(id, signal, false, errs);
-  // סרטון שדורש חשבון (הגבלת גיל, פרטי, למנויי הערוץ) נכשל בלי עוגיות – מנסים שוב כמשתמש המחובר
-  // לא בודקים כאן אם "מחוברים": זיהוי כזה עלול לטעות, ובקשה אחת עם העוגיות שיש היא זולה.
-  // כשאין בכלל עוגיות מתאימות dlPlayerRequest מוותר מיד.
-  // רק עוגיות. כותרת Authorization חתומה (SAPISIDHASH) מוחזרת מהלקוחות האלה כ-400 –
-  // נבדק מול יוטיוב בדפדפן מחובר (13/10/2026), ולכן אין טעם לשלוח אותה.
-  if (!data && dlAccountOn()) data = await dlTryClients(id, signal, 'cookies', errs);
-  // "צריך להיכנס כדי לאמת שלא מדובר בבוט" נתלה בדרך כלל במזהה המבקר של הדף (בעיקר כשהדפדפן
-  // מחובר לחשבון אבל הבקשה שלנו אנונימית) – הניסיון האחרון הוא בלעדיו לגמרי
+  // "צריך להיכנס כדי לאמת שלא מדובר בבוט" נתלה לפעמים במזהה המבקר של הדף – מנסים בלעדיו
   if (!data && errs.yt) data = await dlTryClients(id, signal, false, errs, true);
   // הכול נכשל: אולי יצא פותר או לקוח חדש מאז הבדיקה האחרונה – מושכים עכשיו ומנסים שוב
   if (!data && !errs.block && typeof solverRefresh === 'function' && await solverRefresh(true)) {
@@ -162,8 +185,13 @@ async function fetchStreams(id, signal) {
   if (!data) {
     const page = typeof pageStreamInfo === 'function' ? pageStreamInfo(id) : null;
     if (page) return page;
-    throw errs.yt || errs.block || errs.other;
   }
+  // רק כשכל מה שבלי עוגיות נכשל – החשבון שמחובר בדפדפן. בתוסף המלא דרך הרקע שלו (dlAccountPlayer);
+  // בטמפרמונקי רק העוגיות, בלי כותרת חתומה: הלקוחות של iOS ו-visionOS מחזירים עליה 400 (13/10/2026).
+  if (!data && dlAccountOn()) {
+    data = Platform.accountPlayer ? await dlAccountPlayer(id, signal, errs) : await dlTryClients(id, signal, 'cookies', errs);
+  }
+  if (!data) throw errs.yt || errs.block || errs.other;
 
   const formats = (data.streamingData?.adaptiveFormats || [])
     .filter(f => f.url && !f.isDrc && !/[?&]xtags=[^&]*drc/.test(f.url));

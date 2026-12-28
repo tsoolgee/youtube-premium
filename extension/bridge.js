@@ -25,6 +25,17 @@ window.addEventListener('ytu:save', e => {
   try { chrome.storage.local.set({ settings: known(incoming) }); } catch {}
 });
 
+// ניסיון הורדה אחרון עם החשבון המחובר: הבקשה יוצאת מ-background.js, והדף מקבל רק את התשובה של יוטיוב
+window.addEventListener('ytu:account', e => {
+  let q;
+  try { q = JSON.parse(e.detail); } catch { return; }
+  if (!q || !q.n) return;
+  const answer = r => window.dispatchEvent(new CustomEvent('ytu:account-result', { detail: JSON.stringify({ ...r, n: q.n }) }));
+  try {
+    chrome.runtime.sendMessage({ ytu: 'account-player', query: q }, r => answer(chrome.runtime.lastError || !r ? { error: 'no background' } : r));
+  } catch { answer({ error: 'no background' }); } // התוסף רוענן והדף עוד ישן
+});
+
 chrome.runtime.onMessage.addListener((msg, _sender, reply) => {
   if (!msg) return;
   // הפקודה היחידה מחלון התוסף: פתיחת דיאלוג ההורדה בלשונית

@@ -63,7 +63,7 @@ def build_extension(version=""):
     if EXT.exists():
         shutil.rmtree(EXT)
     EXT.mkdir()
-    for name in ["manifest.json", "settings.js", "update.js", "bridge.js", "popup.html", "popup.js"]:
+    for name in ["manifest.json", "settings.js", "update.js", "bridge.js", "background.js", "popup.html", "popup.js"]:
         shutil.copy(SRC / name, EXT / name)
     shutil.copytree(SRC / "icons", EXT / "icons")
     note = "// נוצר אוטומטית ע\"י build.py מתוך src/ – לא לערוך ישירות.\n"
@@ -104,7 +104,7 @@ def build_zip():
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
         for f in sorted(EXT.rglob("*")):
             if f.is_file():
-                z.write(f, "youtube-premium/" + f.relative_to(EXT).as_posix())
+                z.write(f, f.relative_to(EXT).as_posix())
     return out
 
 

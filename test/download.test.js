@@ -232,7 +232,7 @@ vm.runInContext(src + ';Object.assign(this, { fetchFile, dlProgressLevel, dlCoun
   const authInfo = await ctx.fetchStreams('abcdefghijk');
   assert.strictEqual(authInfo.audio.itag, 140, 'הסרטון ירד בניסיון עם העוגיות');
   assert.strictEqual(authCalls[0].creds, 'omit', 'הניסיון הראשון בלי עוגיות');
-  assert(authCalls.some(c => c.creds === 'include'), 'נשלח ניסיון עם העוגיות');
+  assert.strictEqual(authCalls.findIndex(c => c.creds === 'include'), authCalls.length - 1, 'העוגיות הן הניסיון האחרון, אחרי כל השאר');
   // כותרת חתומה לא נשלחת: יוטיוב מחזיר עליה 400 מהלקוחות האלה
   assert(authCalls.every(c => c.auth === 'none'), 'בלי כותרת Authorization');
 

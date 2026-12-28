@@ -61,6 +61,26 @@ def clients(base, video):
     return out
 
 
+def account_clients(base, video):
+    """הלקוחות של yt-dlp למשתמש מחובר, כולל ה-User-Agent (רק התוסף המלא יכול לשלוח אותו)"""
+    table = assigned(base, "INNERTUBE_CLIENTS")
+    specs = {ast.literal_eval(k): v for k, v in zip(table.keys, table.values)}
+    out = []
+    for name in ast.literal_eval(assigned(video, "_DEFAULT_AUTHED_CLIENTS")):
+        spec = specs[name]
+        if None in spec.keys:  # מדיניות PO token (web)
+            continue
+        fields = {ast.literal_eval(k): v for k, v in zip(spec.keys, spec.values)}
+        if "GVS_PO_TOKEN_POLICY" in fields:
+            continue
+        client = ast.literal_eval(fields["INNERTUBE_CONTEXT"])["client"]
+        if not client.get("userAgent"):
+            continue
+        out.append({"name": name, "client": client, "headerId": ast.literal_eval(fields["INNERTUBE_CONTEXT_CLIENT_NAME"]),
+                    "stsSuffix": ast.literal_eval(fields["FORCE_STS_SUFFIX"]) if "FORCE_STS_SUFFIX" in fields else ""})
+    return out
+
+
 def players(video):
     """איזה קובץ נגן לפענח לפי סיומת ה-STS (כמו _construct_player_url)"""
     variants = ast.literal_eval(assigned(video, "_PLAYER_JS_VARIANT_MAP_BY_STS_SUFFIX"))
@@ -88,7 +108,8 @@ def main():
         files[key] = {"name": name, "sha256": hashlib.sha256(data).hexdigest()}
 
     new = {"format": 1, "version": version, "source": "https://github.com/yt-dlp/ejs", "files": files,
-           "players": players(video), "clients": clients(base, video)}
+           "players": players(video), "clients": clients(base, video),
+           "accountClients": account_clients(base, video)}
     if not new["clients"]:
         raise SystemExit("no usable clients found in yt-dlp")
 

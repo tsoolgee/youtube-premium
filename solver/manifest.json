@@ -49,5 +49,17 @@
       "js": false
     }
   ],
-  "updated": "2026-12-23T10:47:23Z"
+  "accountClients": [
+    {
+      "name": "tv_downgraded",
+      "client": {
+        "clientName": "TVHTML5",
+        "clientVersion": "5.20260707",
+        "userAgent": "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version"
+      },
+      "headerId": 7,
+      "stsSuffix": "001"
+    }
+  ],
+  "updated": "2026-12-28T08:34:11Z"
 }
