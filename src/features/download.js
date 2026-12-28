@@ -195,7 +195,8 @@ async function fetchStreams(id, signal) {
 
   const formats = (data.streamingData?.adaptiveFormats || [])
     .filter(f => f.url && !f.isDrc && !/[?&]xtags=[^&]*drc/.test(f.url));
-  const audio = dlPickAudio(formats.filter(f => f.mimeType.startsWith('audio/mp4')));
+  // רק AAC: לקוח הטלוויזיה מציע ב-MP4 גם שמע מרחבי (IAMF/Opus) ו-AC-3 בקצב גבוה יותר, שרוב הנגנים וה-MP3 לא פותחים
+  const audio = dlPickAudio(formats.filter(f => /^audio\/mp4.*mp4a/.test(f.mimeType)));
 
   const byLabel = new Map();
   for (const f of formats.filter(f => f.mimeType.startsWith('video/mp4'))) {

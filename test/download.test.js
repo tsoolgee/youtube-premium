@@ -236,6 +236,15 @@ vm.runInContext(src + ';Object.assign(this, { fetchFile, dlProgressLevel, dlCoun
   // כותרת חתומה לא נשלחת: יוטיוב מחזיר עליה 400 מהלקוחות האלה
   assert(authCalls.every(c => c.auth === 'none'), 'בלי כותרת Authorization');
 
+  // שמע מרחבי (IAMF) ו-AC-3 בקצב גבוה יותר לא נבחרים במקום ה-AAC
+  ctx.fetch = async () => {
+    const extra = ['iamf.001.001.Opus', 'ec-3'].map((c, i) => ({ ...stream, itag: 773 + i, bitrate: 999, mimeType: `audio/mp4; codecs="${c}"` }));
+    const body = { playabilityStatus: { status: 'OK' }, videoDetails: { title: 't', lengthSeconds: '10' }, streamingData: { adaptiveFormats: [...extra, stream] } };
+    return { ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body) };
+  };
+  assert.strictEqual((await ctx.fetchStreams('abcdefghijk')).audio.itag, 140, 'נבחר AAC');
+  ctx.fetch = okFetch;
+
   // מתג כבוי: אין בכלל ניסיון עם עוגיות
   authCalls.length = 0;
   const savedS = ctx.S;
